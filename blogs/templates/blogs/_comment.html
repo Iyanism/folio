@@ -10,7 +10,7 @@
     <p class="comment-text">{{ comment.body }}</p>
 
     <div class="comment-actions">
-        <form method="post" class="inline-form" action="{% url 'comment_like' post.slug comment.pk %}">
+        <form method="post" class="inline-form" action="{% url 'comment_like' comment.pk %}">
             {% csrf_token %}
             <input type="hidden" name="action" value="like_comment" />
             <input type="hidden" name="comment" value="{{ comment.pk }}" />

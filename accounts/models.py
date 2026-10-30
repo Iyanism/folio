@@ -28,6 +28,7 @@ class UserManager(BaseUserManager):
 
 # Create your models here.
 class User(AbstractUser):
+    username = None
     email = models.EmailField("email address", unique=True)
 
     USERNAME_FIELD = "email"
