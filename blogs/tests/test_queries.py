@@ -53,7 +53,7 @@ class FeedQueryTests(TestCase):
         result = apply_feed(
             Post.objects.all(),
             "following",
-            True,
+            self.user,
             {self.followed_author.pk},
         )
 
@@ -65,7 +65,7 @@ class FeedQueryTests(TestCase):
         result = apply_feed(
             Post.objects.all(),
             "following",
-            False,
+            AnonymousUser(),
             {self.followed_author.pk},
         )
 
@@ -77,7 +77,7 @@ class FeedQueryTests(TestCase):
         set_publish_date(older, 2)
         set_publish_date(newer, 1)
 
-        result = apply_feed(Post.objects.all(), "latest", False, set())
+        result = apply_feed(Post.objects.all(), "latest", AnonymousUser(), set())
 
         self.assertEqual(list(result), [newer, older])
 
@@ -85,9 +85,30 @@ class FeedQueryTests(TestCase):
         first = create_post(author=self.user)
         second = create_post(author=self.other_author)
 
-        result = apply_feed(Post.objects.all(), "for_you", False, set())
+        result = apply_feed(Post.objects.all(), "for_you", AnonymousUser(), set())
 
         self.assertEqual(set(result), {first, second})
+
+    def test_apply_feed_for_you_ranks_followed_authors_first(self):
+        Following.objects.create(
+            followed=self.followed_author, follower=self.user
+        )
+        followed_post = create_post(
+            author=self.followed_author, title="Followed"
+        )
+        other_post = create_post(author=self.other_author, title="Other")
+
+        result = list(
+            apply_feed(
+                Post.objects.all(),
+                "for_you",
+                self.user,
+                {self.followed_author.pk},
+            )
+        )
+
+        self.assertEqual(result[0], followed_post)
+        self.assertIn(other_post, result)
 
 
 class TagQueryTests(TestCase):
@@ -174,7 +195,9 @@ class FeaturedAndTrendingQueryTests(TestCase):
         Like.objects.create(user=self.users[1], post=popular)
         Like.objects.create(user=self.users[2], post=other)
 
-        self.assertEqual(get_featured_posts(Post.objects.all()), popular)
+        self.assertEqual(
+            get_featured_posts(Post.objects.all(), AnonymousUser()), popular
+        )
 
     def test_get_featured_posts_breaks_ties_by_publish_date(self):
         older = create_post(title="Older")
@@ -184,7 +207,9 @@ class FeaturedAndTrendingQueryTests(TestCase):
         Like.objects.create(user=self.users[0], post=older)
         Like.objects.create(user=self.users[1], post=newer)
 
-        self.assertEqual(get_featured_posts(Post.objects.all()), newer)
+        self.assertEqual(
+            get_featured_posts(Post.objects.all(), AnonymousUser()), newer
+        )
 
     def test_get_trending_posts_orders_and_limits_results(self):
         first = create_post(title="First")
@@ -201,7 +226,7 @@ class FeaturedAndTrendingQueryTests(TestCase):
         Comment.objects.create(post=second, user=self.users[1], body="Two")
         Comment.objects.create(post=third, user=self.users[0], body="Three")
 
-        result = list(get_trending_posts(Post.objects.all()))
+        result = list(get_trending_posts(Post.objects.all(), AnonymousUser()))
 
         self.assertEqual(result, [first, second, third])
         self.assertNotIn(fourth, result)

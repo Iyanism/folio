@@ -296,6 +296,22 @@ class FollowingViewTests(TestCase):
 
         self.assertEqual(response.url, "/some-page/")
 
+    def test_ignores_unsafe_referer(self):
+        response = self.client.post(
+            reverse("follow", args=[self.target.pk]),
+            HTTP_REFERER="https://evil.example/steal",
+        )
+
+        self.assertRedirects(response, reverse("home"))
+
+    def test_ignores_protocol_relative_referer(self):
+        response = self.client.post(
+            reverse("follow", args=[self.target.pk]),
+            HTTP_REFERER="//evil.example/steal",
+        )
+
+        self.assertRedirects(response, reverse("home"))
+
     def test_get_is_not_allowed(self):
         response = self.client.get(reverse("follow", args=[self.target.pk]))
 

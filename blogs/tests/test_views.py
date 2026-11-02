@@ -104,6 +104,19 @@ class PostDetailsViewTests(TestCase):
         self.assertTemplateUsed(response, "blogs/post_details.html")
         self.assertEqual(response.context["post"], post)
 
+    def test_renders_author_profile_link(self):
+        author = create_user(email="details-profile-link@example.com")
+        post = create_post(author=author)
+
+        response = self.client.get(
+            reverse("post_details", kwargs={"slug": post.slug})
+        )
+
+        self.assertContains(
+            response,
+            reverse("profile_public", args=[author.profile.username]),
+        )
+
     def test_unknown_slug_returns_404(self):
         response = self.client.get(
             reverse("post_details", kwargs={"slug": "missing-slug"})
@@ -169,6 +182,14 @@ class PostNewViewTests(TestCase):
         self.assertTemplateUsed(response, "blogs/editor.html")
         self.assertIn("form", response.context)
 
+    def test_editor_autosave_uses_outer_draft_url(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("post_new"))
+
+        self.assertContains(response, "async function saveDraft()")
+        self.assertNotContains(response, "async function saveDraft(draftUrl)")
+
     def test_post_creates_post_with_author_read_time_and_tags(self):
         tag = create_tag("Testing")
         body = "word " * 231
@@ -223,6 +244,19 @@ class BookmarksHomeViewTests(TestCase):
         self.assertTemplateUsed(response, "blogs/bookmarks.html")
         self.assertEqual(response.context["posts"], [bookmarked])
 
+    def test_renders_author_profile_link(self):
+        author = create_user(email="bookmarks-profile-link@example.com")
+        post = create_post(author=author)
+        Bookmark.objects.create(user=self.user, post=post)
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("bookmarks_home"))
+
+        self.assertContains(
+            response,
+            reverse("profile_public", args=[author.profile.username]),
+        )
+
     def test_empty_bookmarks(self):
         self.client.force_login(self.user)
 
@@ -249,7 +283,7 @@ class PostBookmarkViewTests(TestCase):
 
         response = self.client.post(url)
 
-        self.assertRedirects(response, reverse("bookmarks_home"))
+        self.assertRedirects(response, reverse("home"))
         self.assertTrue(
             Bookmark.objects.filter(user=self.user, post=self.post).exists()
         )
@@ -259,6 +293,26 @@ class PostBookmarkViewTests(TestCase):
         self.assertFalse(
             Bookmark.objects.filter(user=self.user, post=self.post).exists()
         )
+
+    def test_redirects_to_safe_referer(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse("post_bookmark", kwargs={"slug": self.post.slug}),
+            HTTP_REFERER="/bookmarks/",
+        )
+
+        self.assertEqual(response.url, "/bookmarks/")
+
+    def test_ignores_unsafe_referer(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse("post_bookmark", kwargs={"slug": self.post.slug}),
+            HTTP_REFERER="https://evil.example/steal",
+        )
+
+        self.assertRedirects(response, reverse("home"))
 
     def test_get_is_not_allowed(self):
         self.client.force_login(self.user)
