@@ -197,6 +197,7 @@
     gap: 8px;
     color: var(--ink);
     font-weight: 600;
+    cursor: pointer;
 }
 
 .meta-dot::before {

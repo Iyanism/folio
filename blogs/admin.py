@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from blogs.models import Comment, Like, Post, Tag, Bookmark
+from blogs.models import Comment, Like, Post, Tag, Bookmark, PostDraft
 
 
 # Register your models here.
@@ -25,4 +25,8 @@ class TagAdmin(admin.ModelAdmin):
 
 @admin.register(Bookmark)
 class BookmarkAdmin(admin.ModelAdmin):
+    pass
+
+@admin.register(PostDraft)
+class PostDraftAdmin(admin.ModelAdmin):
     pass

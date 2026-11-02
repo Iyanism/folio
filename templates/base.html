@@ -52,7 +52,7 @@
                     </button>
 
                     {% if request.user.is_authenticated %}
-                        <a href="#" class="header-btn write">
+                        <a href="{% url 'post_new' %}" class="header-btn write">
                             Write
                             <svg class="icon" style="width: 15px; height: 15px">
                                 <use href="#icon-arrow"></use>

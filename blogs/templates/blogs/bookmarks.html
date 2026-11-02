@@ -42,12 +42,12 @@
                                 </h3>
                                 <p class="story-excerpt">{{ post.subtitle }}</p>
                                 <div class="story-meta">
-                                    <span class="author">
+                                    <a class="author" href="{% url 'profile_public' post.author.profile.username %}">
                                         <span class="avatar ava-orange">
                                             {{ post.author.profile.display_name|default:post.author.email|slice:":1"|upper }}
                                         </span>
                                         {{ post.author.profile.display_name|default:post.author.email }}
-                                    </span>
+                                    </a>
                                     {% if request.user.is_authenticated and request.user.pk != post.author.pk %}
                                         <form method="post" class="inline-form" action="{% url 'follow' post.author.pk %}">
                                             {% csrf_token %}

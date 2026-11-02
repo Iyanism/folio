@@ -89,6 +89,24 @@
     margin-top: 26px;
 }
 
+/* Per-post author actions (edit / delete) */
+.profile-post-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.profile-post-actions .inline-form {
+    display: inline;
+    margin: 0;
+}
+
+.profile-post-actions .btn {
+    padding: 6px 12px;
+    font-size: 12px;
+}
+
 /* ---- Writing section ---- */
 .profile-writing .section-heading {
     display: flex;

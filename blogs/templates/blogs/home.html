@@ -65,17 +65,23 @@
                     </h3>
                     <p>{{ featured.subtitle }}</p>
                     <div class="story-meta">
-                        <span class="author">
+                        <a class="author" href="{% url 'profile_public' featured.author.profile.username %}">
                             <span class="avatar ava-orange">
                                 {{ featured.author.profile.display_name|default:featured.author.email|slice:":1"|upper }}
                             </span>
                             {{ featured.author.profile.display_name|default:featured.author.email }}
-                        </span>
+                        </a>
                         <span class="meta-dot">{{ featured.publish_date|date:"M j" }}</span>
-                        <button class="bookmark" type="button" aria-label="Save featured story">
-                            <svg class="icon bookmark-outline"><use href="#icon-bookmark"></use></svg>
-                            <svg class="icon bookmark-filled"><use href="#icon-filled-bookmark"></use></svg>
-                        </button>
+                        <form method="post" action="{% url 'post_bookmark' featured.slug %}" class="inline-form">
+                            {% csrf_token %}
+                            <button class="bookmark" type="submit" aria-label="Save story">
+                                {% if featured.id in bookmark_posts %}
+                                    <svg class="icon bookmark saved"><use href="#icon-filled-bookmark"></use></svg>
+                                {% else %}
+                                    <svg class="icon bookmark-outline"><use href="#icon-bookmark"></use></svg>
+                                {% endif %}
+                            </button>
+                        </form>
                     </div>
                 </div>
 
@@ -154,12 +160,12 @@
                                 </h3>
                                 <p class="story-excerpt">{{ post.subtitle }}</p>
                                 <div class="story-meta">
-                                    <span class="author">
+                                    <a class="author" href="{% url 'profile_public' post.author.profile.username%}">
                                         <span class="avatar ava-orange">
                                             {{ post.author.profile.display_name|default:post.author.email|slice:":1"|upper }}
                                         </span>
                                         {{ post.author.profile.display_name|default:post.author.email }}
-                                    </span>
+                                    </a>
                                     {% if request.user.is_authenticated and request.user.pk != post.author.pk %}
                                         <form method="post" class="inline-form" action="{% url 'follow' post.author.pk %}">
                                             {% csrf_token %}

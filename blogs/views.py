@@ -1,12 +1,16 @@
 import math
+
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db.utils import IntegrityError
 from django.http.request import HttpRequest
-from django.http.response import HttpResponseBadRequest
+from django.http.response import HttpResponseBadRequest, JsonResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render, get_list_or_404
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from blogs.forms import CommentForm, PostForm
-from blogs.models import Comment, Like, Post, Tag, Bookmark
+from blogs.models import Comment, Like, Post, Tag, Bookmark, PostDraft
 from accounts.models import Following
 from blogs.queries import get_base_posts, apply_feed, get_followed_ids, apply_tag, apply_query, get_featured_posts, \
     get_trending_posts, get_latest_posts, get_mini_posts, get_bookmark_post_ids
@@ -30,12 +34,12 @@ def index(request: HttpRequest):
         bookmark_posts = get_bookmark_post_ids(request.user)
 
     # global posts
-    featured = get_featured_posts(base_posts)
-    trending = get_trending_posts(base_posts)
+    featured = get_featured_posts(base_posts, user=request.user)
+    trending = get_trending_posts(base_posts, user=request.user)
     latest_posts = get_latest_posts(base_posts, limit=4)
     mini_ideas = get_mini_posts(base_posts, limit=3)
 
-    filtered_posts = apply_feed(filtered_posts, feed, request.user.is_authenticated, followed_ids)
+    filtered_posts = apply_feed(filtered_posts, feed, request.user, followed_ids)
     filtered_posts = apply_tag(filtered_posts, tag_slug)
     filtered_posts = apply_query(filtered_posts, query)
 
@@ -103,22 +107,47 @@ def post_details(request: HttpRequest, slug: str):
         },
     )
 
-
 @login_required
 def post_new(request: HttpRequest):
     if request.method == "POST":
         form = PostForm(request.POST)
         if form.is_valid():
-            post = form.save(commit=False)
-            post.author = request.user
-            post.read_minutes = max(1, math.ceil(len(post.body.split()) / 230))
-            post.save()
-            form.save_m2m()
+            post = _save_post_form(form, request.user)
+            PostDraft.objects.filter(user=request.user).delete()
+            messages.success(request, "Post saved successfully!")
             return redirect(post.get_absolute_url())
     else:
-        form = PostForm()
+        initial_data = {}
+        try:
+            draft = PostDraft.objects.get(user=request.user)
+            initial_data = draft.data
+            messages.success(request, "Draft loaded successfully")
+        except PostDraft.DoesNotExist:
+            pass
+        form = PostForm(initial=initial_data)
+    return render(request, "blogs/editor.html", {"form": form, "is_edit": False})
 
-    return render(request, "blogs/editor.html", {"form": form})
+
+@login_required
+def post_edit(request: HttpRequest, slug: str):
+    post = get_object_or_404(Post, slug=slug, author=request.user)
+    if request.method == "POST":
+        form = PostForm(request.POST, instance=post)
+        if form.is_valid():
+            post = _save_post_form(form, request.user)
+            messages.success(request, "Post edited successfully!")
+            return redirect(post.get_absolute_url())
+    else:
+        form = PostForm(instance=post)
+    return render(request, "blogs/editor.html", {"form": form, "is_edit": True})
+
+@login_required
+@require_POST
+def post_delete(request: HttpRequest, slug: str):
+    post = get_object_or_404(Post, slug=slug, author=request.user)
+    post.delete()
+    messages.success(request, "Post deleted successfully!")
+    return redirect("profile")
 
 @login_required
 def bookmarks_home(request: HttpRequest):
@@ -127,13 +156,9 @@ def bookmarks_home(request: HttpRequest):
     posts = get_base_posts().filter(id__in=posts_ids)
     tags = Tag.objects.all()
 
-    # feed filters
     query = request.GET.get("q")
     tag_slug = request.GET.get("tag")
-    feed = request.GET.get("feed", "for_you")
-
-    filtered_posts = apply_feed(posts, feed, request.user.is_authenticated, followed_ids)
-    filtered_posts = apply_tag(filtered_posts, tag_slug)
+    filtered_posts = apply_tag(posts, tag_slug)
     filtered_posts = apply_query(filtered_posts, query)
     posts = list(filtered_posts)
 
@@ -146,10 +171,26 @@ def bookmarks_home(request: HttpRequest):
             "tags": tags,
             "active_tag": tag_slug,
             "search_query": query,
-            "feed": feed,
             "bookmark_posts": posts_ids,
         }
     )
+
+@login_required
+@require_POST
+def post_draft(request: HttpRequest):
+    data = {
+        "title": request.POST.get("title", ""),
+        "subtitle": request.POST.get("subtitle", ""),
+        "body": request.POST.get("body", ""),
+        "tags": request.POST.getlist("tags"),
+        "cover_url": request.POST.get("cover_url", ""),
+    }
+    draft, _ = PostDraft.objects.update_or_create(
+        user=request.user,
+        defaults={"data": data},
+    )
+    return JsonResponse({"success": True, "updated_at": draft.updated_at.isoformat()})
+
 
 @login_required
 @require_POST
@@ -158,7 +199,14 @@ def post_bookmark(request: HttpRequest, slug: str):
     bookmark, created = Bookmark.objects.get_or_create(user=request.user, post=post)
     if not created:
         bookmark.delete()
-    return redirect("bookmarks_home")
+    referer = request.headers.get("Referer")
+    if referer and url_has_allowed_host_and_scheme(
+        referer,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return redirect(referer)
+    return redirect("home")
 
 @login_required
 @require_POST
@@ -176,6 +224,19 @@ def post_comment(request: HttpRequest, slug: str):
         return redirect(f"{post.get_absolute_url()}#comments")
     else:
         return HttpResponseBadRequest(form.errors)
+
+@login_required
+@require_POST
+def post_comment_delete(request, slug, pk):
+    comment = get_object_or_404(
+        Comment.objects.select_related("post"),
+        post__slug=slug,
+        pk=pk,
+        user=request.user,
+    )
+    post = comment.post
+    comment.delete()
+    return redirect(post.get_absolute_url() + "#comments")
 
 
 @login_required
@@ -196,3 +257,13 @@ def comment_like(request: HttpRequest, pk: int):
     if not created:
         like.delete()
     return redirect(comment.post.get_absolute_url())
+
+# Private Helpers Functions
+def _save_post_form(form, author):
+    post = form.save(commit=False)
+    if not post.pk:
+        post.author = author
+    post.read_minutes = max(1, math.ceil(len(post.body.split()) / 230))
+    post.save()
+    form.save_m2m()
+    return post

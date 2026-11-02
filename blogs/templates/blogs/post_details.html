@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
+{% load markdown_extras %}
 
 {% block title %}{{ post.title }} — Folio{% endblock %}
 {% block meta_description %}{{ post.subtitle|default:post.title }}{% endblock %}
@@ -25,7 +26,11 @@
                 {{ post.author.profile.display_name|default:post.author.email|slice:":1"|upper }}
             </span>
             <div class="post-author-info">
-                <strong>{{ post.author.profile.display_name }}</strong>
+                <strong>
+                    <a href="{% url 'profile_public' post.author.profile.username %}">
+                        {{ post.author.profile.display_name|default:post.author.email }}
+                    </a>
+                </strong>
                 {% if post.author.profile.bio %}
                     <span>{{ post.author.profile.bio }}</span>
                 {% endif %}
@@ -54,7 +59,7 @@
     </figure>
 
     <div class="post-body">
-        {{ post.body|linebreaks }}
+        {{ post.body|markdown }}
     </div>
 
     <ul class="post-tags" aria-label="Topics">

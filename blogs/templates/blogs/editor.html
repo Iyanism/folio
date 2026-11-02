@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Write a story — Folio{% endblock %}
+{% block title %}{% if is_edit %}Edit story{% else %}Write a story{% endif %} — Folio{% endblock %}
 {% block meta_description %}Write a story on Folio.{% endblock %}
 
 {% block extra_css %}
@@ -15,7 +15,7 @@
 {% block footer %}{% endblock %}
 
 {% block content %}
-<form class="editor" data-editor method="post" action="" novalidate>
+<form class="editor" data-editor {% if not is_edit %}data-draft-url="{% url 'post_draft' %}"{% endif %} method="post" action="" novalidate>
     {% csrf_token %}
 
     {% if form.non_field_errors %}
@@ -27,14 +27,19 @@
     <div class="editor-bar">
         <div class="editor-tools" data-tools role="toolbar" aria-label="Formatting" hidden></div>
         <div class="editor-actions">
+            <span class="editor-status" data-status aria-live="polite"></span>
             <span class="editor-count" data-wc aria-live="polite"></span>
-            <button class="btn btn-outline" type="submit" name="action" value="draft" formnovalidate>Save draft</button>
-            <button class="btn btn-primary" type="submit" name="action" value="continue">Continue</button>
+            {% if not is_edit %}
+                <button class="btn btn-outline" type="button" data-actions="draft">Save</button>
+            {% endif %}
+            <button class="btn btn-primary" type="submit">
+                {% if is_edit %}Update{% else %}Publish{% endif %}
+            </button>
         </div>
     </div>
 
     <div class="editor-page">
-        <p class="eyebrow">New story</p>
+        <p class="eyebrow">{% if is_edit %}Editing story{% else %}New story{% endif %}</p>
 
         <label class="sr-only" for="{{ form.title.id_for_label }}">Title</label>
         {{ form.title }}
@@ -81,135 +86,188 @@
 
 {% block extra_js %}
 <script>
-    /* Optional. The form works without this: it adds auto-sizing, a word count and a formatting toolbar. */
     (function () {
-        const form = document.querySelector("[data-editor]");
-        if (!form) return;
+    const form = document.querySelector("[data-editor]");
+    if (!form) return;
+    const draftUrl = form.dataset.draftUrl;
 
-        const title = form.querySelector("#title");
-        const sub = form.querySelector("#subtitle");
-        const body = form.querySelector("#body");
-        const wc = form.querySelector("[data-wc]");
-        const tools = form.querySelector("[data-tools]");
-        const fields = [title, sub, body].filter(Boolean);
+    const title = form.querySelector("[name='title']");
+    const sub = form.querySelector("[name='subtitle']");
+    const body = form.querySelector("[name='body']");
+    const wc = form.querySelector("[data-wc]");
+    const tools = form.querySelector("[data-tools]");
+    const status = form.querySelector("[data-status]");
+    const fields = [title, sub, body].filter(Boolean);
 
-        function grow(el) {
-            el.style.height = "auto";
-            el.style.height = el.scrollHeight + "px";
+    // ---- autosave ----
+    let dirty = false;
+    let saveTimer = null;
+
+    function setStatus(text) {
+        if (status) status.textContent = text;
+    }
+
+    async function saveDraft() {
+        if (!dirty) return;
+        setStatus("Saving…");
+        try {
+            const res = await fetch(draftUrl, {
+                method: "POST",
+                headers: { "X-Requested-With": "XMLHttpRequest" },
+                body: new FormData(form),
+            });
+            const json = await res.json();
+            if (json.success) {
+                dirty = false;
+                setStatus("Saved");
+            } else {
+                setStatus("Save failed");
+            }
+        } catch {
+            setStatus("Offline");
         }
+    }
 
-        function count() {
-            if (!body || !wc) return;
-            const n = (body.value.match(/\S+/g) || []).length;
-            wc.textContent = n
-                ? n + (n === 1 ? " word" : " words") + " · " + Math.max(1, Math.ceil(n / 200)) + " min read"
-                : "";
-        }
-
-        function fire() {
-            if (body) body.dispatchEvent(new Event("input"));
-        }
-
-        fields.forEach((el) => {
-            grow(el);
-            el.addEventListener("input", () => grow(el));
+    if (draftUrl) {
+        form.addEventListener("input", () => {
+            dirty = true;
+            setStatus("Unsaved");
+            clearTimeout(saveTimer);
+            saveTimer = setTimeout(saveDraft, 1500);
         });
-        if (body) body.addEventListener("input", count);
-        count();
-        window.addEventListener("resize", () => fields.forEach(grow));
 
-        if (title && sub) {
-            title.addEventListener("keydown", (e) => {
-                if (e.key === "Enter") {
-                    e.preventDefault();
-                    sub.focus();
-                }
+        form.addEventListener("click", (e) => {
+            if (e.target.closest('[data-actions="draft"]')) {
+                dirty = true;
+                clearTimeout(saveTimer);
+                saveDraft();
+            }
+        });
+
+        fields.forEach(el => {
+            el.addEventListener("blur", () => {
+                clearTimeout(saveTimer);
+                if (dirty) saveDraft();
             });
-        }
-        if (sub && body) {
-            sub.addEventListener("keydown", (e) => {
-                if (e.key === "Enter") {
-                    e.preventDefault();
-                    body.focus();
-                }
-            });
-        }
+        });
 
-        // ---- Markdown helpers (body only) ----
-        function wrap(a, b, ph) {
-            const s = body.selectionStart;
-            const e = body.selectionEnd;
-            const sel = body.value.slice(s, e) || ph;
-            body.setRangeText(a + sel + b, s, e, "end");
-            body.setSelectionRange(s + a.length, s + a.length + sel.length);
-            body.focus();
-            fire();
-        }
+        window.addEventListener("beforeunload", (e) => {
+            if (dirty) { e.preventDefault(); e.returnValue = ""; }
+        });
+    }
 
-        function prefix(p) {
-            const v = body.value;
-            const s = body.selectionStart;
-            const e = body.selectionEnd;
-            const ls = v.lastIndexOf("\n", s - 1) + 1;
-            let le = v.indexOf("\n", e);
-            if (le < 0) le = v.length;
-            const block = v.slice(ls, le).split("\n").map((x) => p + x).join("\n");
-            body.setRangeText(block, ls, le, "end");
-            body.focus();
-            fire();
-        }
+    // ---- autogrow ----
+    function grow(el) {
+        el.style.height = "auto";
+        el.style.height = el.scrollHeight + "px";
+    }
 
-        function insertLink() {
-            const s = body.selectionStart;
-            const e = body.selectionEnd;
-            const sel = body.value.slice(s, e) || "link text";
-            body.setRangeText("[" + sel + "](https://)", s, e, "end");
-            const u = s + sel.length + 3;
-            body.setSelectionRange(u, u + 8);
-            body.focus();
-            fire();
-        }
+    fields.forEach(el => {
+        grow(el);
+        el.addEventListener("input", () => grow(el));
+    });
+    window.addEventListener("resize", () => fields.forEach(grow));
 
-        const ACT = {
-            bold: () => wrap("**", "**", "bold text"),
-            italic: () => wrap("*", "*", "italic text"),
-            h2: () => prefix("## "),
-            quote: () => prefix("> "),
-            list: () => prefix("- "),
-            link: insertLink,
-            code: () => wrap("`", "`", "code"),
-        };
+    // ---- word count ----
+    function count() {
+        if (!body || !wc) return;
+        const n = (body.value.match(/\S+/g) || []).length;
+        wc.textContent = n
+            ? n + (n === 1 ? " word" : " words") + " · " + Math.max(1, Math.ceil(n / 200)) + " min read"
+            : "";
+    }
+    if (body) body.addEventListener("input", count);
+    count();
 
-        const defs = [
-            ["B", "Bold (Ctrl+B)", "bold"],
-            ["I", "Italic (Ctrl+I)", "italic"],
-            ["H", "Heading", "h2"],
-            ["Quote", "Pull quote", "quote"],
-            ["List", "Bulleted list", "list"],
-            ["Link", "Link (Ctrl+K)", "link"],
-            ["Code", "Inline code", "code"],
-        ];
+    // ---- focus flow ----
+    if (title && sub) {
+        title.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") { e.preventDefault(); sub.focus(); }
+        });
+    }
+    if (sub && body) {
+        sub.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") { e.preventDefault(); body.focus(); }
+        });
+    }
 
-        if (tools && body) {
-            defs.forEach(([label, title, action]) => {
-                const b = document.createElement("button");
-                b.type = "button";
-                b.textContent = label;
-                b.title = title;
-                b.setAttribute("aria-label", title);
-                b.addEventListener("click", ACT[action]);
-                tools.appendChild(b);
-            });
-            tools.hidden = false;
+    // ---- Markdown helpers ----
+    function fire() { if (body) body.dispatchEvent(new Event("input")); }
 
-            body.addEventListener("keydown", (e) => {
-                if (!(e.ctrlKey || e.metaKey)) return;
-                const k = e.key.toLowerCase();
-                if (k === "b") { e.preventDefault(); ACT.bold(); }
-                else if (k === "i") { e.preventDefault(); ACT.italic(); }
-                else if (k === "k") { e.preventDefault(); ACT.link(); }
-            });
-        }
-    })();
+    function wrap(a, b, ph) {
+        const s = body.selectionStart;
+        const e = body.selectionEnd;
+        const sel = body.value.slice(s, e) || ph;
+        body.setRangeText(a + sel + b, s, e, "end");
+        body.setSelectionRange(s + a.length, s + a.length + sel.length);
+        body.focus();
+        fire();
+    }
+
+    function prefix(p) {
+        const v = body.value;
+        const s = body.selectionStart;
+        const e = body.selectionEnd;
+        const ls = v.lastIndexOf("\n", s - 1) + 1;
+        let le = v.indexOf("\n", e);
+        if (le < 0) le = v.length;
+        const block = v.slice(ls, le).split("\n").map(x => p + x).join("\n");
+        body.setRangeText(block, ls, le, "end");
+        body.focus();
+        fire();
+    }
+
+    function insertLink() {
+        const s = body.selectionStart;
+        const e = body.selectionEnd;
+        const sel = body.value.slice(s, e) || "link text";
+        body.setRangeText("[" + sel + "](https://)", s, e, "end");
+        const u = s + sel.length + 3;
+        body.setSelectionRange(u, u + 8);
+        body.focus();
+        fire();
+    }
+
+    const ACT = {
+        bold: () => wrap("**", "**", "bold text"),
+        italic: () => wrap("*", "*", "italic text"),
+        h2: () => prefix("## "),
+        quote: () => prefix("> "),
+        list: () => prefix("- "),
+        link: insertLink,
+        code: () => wrap("`", "`", "code"),
+    };
+
+    const defs = [
+        ["B", "Bold (Ctrl+B)", "bold"],
+        ["I", "Italic (Ctrl+I)", "italic"],
+        ["H", "Heading", "h2"],
+        ["Quote", "Pull quote", "quote"],
+        ["List", "Bulleted list", "list"],
+        ["Link", "Link (Ctrl+K)", "link"],
+        ["Code", "Inline code", "code"],
+    ];
+
+    if (tools && body) {
+        defs.forEach(([label, titleText, action]) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.textContent = label;
+            b.title = titleText;
+            b.setAttribute("aria-label", titleText);
+            b.addEventListener("click", ACT[action]);
+            tools.appendChild(b);
+        });
+        tools.hidden = false;
+
+        body.addEventListener("keydown", (e) => {
+            if (!(e.ctrlKey || e.metaKey)) return;
+            const k = e.key.toLowerCase();
+            if (k === "b") { e.preventDefault(); ACT.bold(); }
+            else if (k === "i") { e.preventDefault(); ACT.italic(); }
+            else if (k === "k") { e.preventDefault(); ACT.link(); }
+        });
+    }
+})();
 </script>
 {% endblock %}

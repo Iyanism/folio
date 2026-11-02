@@ -44,6 +44,20 @@
                 </p>
             {% endif %}
         </details>
+        {% if request.user == comment.user %}   {# ← NEW BLOCK #}
+        <form method="post"
+              action="{% url 'post_comment_delete' post.slug comment.pk %}"
+              class="inline-form"
+              onsubmit="return confirm('Delete this response? This cannot be undone.');">
+            {% csrf_token %}
+            <button class="mini" type="submit" aria-label="Delete this response">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"></path>
+                </svg>
+                <span>Delete</span>
+            </button>
+        </form>
+        {% endif %}
     </div>
 
     {# ── Replies, collapsed/expanded via native <details> ── #}

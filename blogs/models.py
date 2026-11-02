@@ -1,12 +1,10 @@
-import math
 import uuid
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.urls import reverse
 from django.utils.text import slugify
-
-from accounts.models import User
 
 
 class Post(models.Model):
@@ -19,7 +17,7 @@ class Post(models.Model):
     publish_date = models.DateTimeField(auto_now_add=True)
 
     tags = models.ManyToManyField("Tag", blank=True, related_name="posts")
-    author = models.ForeignKey(User, on_delete=models.CASCADE, related_name="posts")
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="posts")
 
     class Meta:
         ordering = ["-publish_date"]
@@ -64,7 +62,7 @@ class Tag(models.Model):
 
 class Comment(models.Model):
     body = models.TextField()
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="comments")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="comments")
     post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="comments")
     parent = models.ForeignKey(
         "self",
@@ -87,7 +85,7 @@ class Comment(models.Model):
 
 
 class Like(models.Model):
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="likes")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="likes")
     post = models.ForeignKey(Post, on_delete=models.CASCADE, blank=True, null=True ,related_name="likes")
     comment = models.ForeignKey(Comment, on_delete=models.CASCADE, blank=True, null=True, related_name="likes", )
     liked_at = models.DateTimeField(auto_now_add=True)
@@ -105,7 +103,7 @@ class Like(models.Model):
 
 
 class Bookmark(models.Model):
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="bookmarks")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="bookmarks")
     post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="bookmarks")
     bookmark_at = models.DateTimeField(auto_now_add=True)
 
@@ -116,3 +114,17 @@ class Bookmark(models.Model):
 
     def __str__(self):
         return f"{self.user} - {self.post}"
+
+class PostDraft(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="post_drafts")
+    data = models.JSONField()
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user"], name="unique_user_draft"),
+        ]
+
+    def __str__(self):
+        title = self.data.get("title", "") if isinstance(self.data, dict) else ""
+        return f"{self.user} — {title or '(untitled)'}"

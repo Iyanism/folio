@@ -436,6 +436,11 @@ ol {
     background: transparent;
 }
 
+.btn-sm {
+    padding: 6px 12px;
+    font-size: 12px;
+}
+
 .btn-outline:hover {
     border-color: var(--ink);
     background: var(--paper-strong);
