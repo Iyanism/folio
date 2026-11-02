@@ -1,0 +1,11 @@
+from accounts.models import UserProfile
+from blogs.models import Post
+
+
+def profile_post(user_profile: UserProfile):
+    return (
+        Post.objects.filter(author=user_profile.user)
+        .select_related("author__profile")
+        .prefetch_related("tags")
+        .order_by("-publish_date")
+    )

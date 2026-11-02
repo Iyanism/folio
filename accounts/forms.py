@@ -110,3 +110,28 @@ class UsernameSetupForm(forms.ModelForm):
         if not username:
             raise forms.ValidationError("Please enter a username")
         return username.strip().lower()
+
+
+class DeleteAccountForm(forms.Form):
+    password = forms.CharField(
+        label="Confirm your password",
+        help_text="Enter the your current password, for verification.",
+        strip=False,
+        widget=forms.PasswordInput(
+            attrs={
+                "placeholder": "At least 8 characters",
+                "autocomplete": "current-password",
+                "class": "pw",
+            }
+        )
+    )
+
+    def __init__(self, *args, user=None, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+
+    def clean_password(self):
+        password = self.cleaned_data["password"]
+        if not self.user.check_password(password):
+            raise forms.ValidationError("Incorrect Password, Please enter your current password")
+        return password

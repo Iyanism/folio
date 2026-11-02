@@ -289,6 +289,16 @@
     padding-top: 1px;
 }
 
+.submit--danger {
+    background: var(--orange);
+    border-color: var(--orange);
+    color: #fff;
+}
+.submit--danger:hover {
+    background: #c4471f;   /* darker orange */
+    border-color: #c4471f;
+}
+
 /* ---- Responsive ---- */
 @media (min-width: 960px) {
     .auth {

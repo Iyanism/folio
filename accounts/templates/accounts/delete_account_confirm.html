@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Delete Account — Folio{% endblock %}
+{% block meta_description %}permanently deactivate your folio account and anonymize your personal information{% endblock %}
+
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'accounts/css/auth.css' %}" />
+{% endblock %}
+
+{% block nav_links %}{% endblock %}
+
+{% block main_class %}page-shell--auth{% endblock %}
+
+{% block content %}
+    <div class="auth">
+    <aside class="aside" aria-hidden="true">
+        <div class="bars"><i></i><i></i><i></i></div>
+        <div>
+            <blockquote>Some doors close quietly, and that is a decision only you can make</blockquote>
+            <cite>Folio</cite>
+        </div>
+    </aside>
+    <section class="pane">
+        <div class="wrap">
+            <div class="eyebrow">Delete Account</div>
+            <h1>Delete your account</h1>
+            <p class="lead">
+                This will deactivate your account and remove your personal information
+                from Folio. This action cannot be undone.
+            </p>
+
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="msg {% if message.tags == 'error' %}err{% else %}ok{% endif %}" role="alert">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+
+            {% if form.non_field_errors %}
+                <div class="msg err" role="alert">
+                    {% for error in form.non_field_errors %}{{ error }}{% endfor %}
+                </div>
+            {% endif %}
+
+            <form method="post" class="auth-form" novalidate>
+                {% csrf_token %}
+
+                {% for field in form %}
+                    <div class="field">
+                        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        <div class="inp">
+                            {{ field }}
+                        </div>
+                        {% if field.help_text %}
+                            <p class="hint" id="{{ field.id_for_label }}-help">{{ field.help_text|safe }}</p>
+                        {% endif %}
+                        {% if field.errors %}
+                            <p class="err" id="{{ field.id_for_label }}-err">
+                                {% for error in field.errors %}{{ error }}{% endfor %}
+                            </p>
+                        {% endif %}
+                    </div>
+                {% endfor %}
+
+                <button class="submit" type="submit">Delete my account</button>
+            </form>
+
+            <p class="swap">
+                Changed your mind?
+                <a class="ln" href="{% url 'profile' %}">Go back to your profile</a>
+            </p>
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block footer_class %}site-footer--empty{% endblock %}
+{% block footer %}{% endblock %}
