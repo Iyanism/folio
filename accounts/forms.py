@@ -123,7 +123,7 @@ class DeleteAccountForm(forms.Form):
                 "autocomplete": "current-password",
                 "class": "pw",
             }
-        )
+        ),
     )
 
     def __init__(self, *args, user=None, **kwargs):
@@ -133,5 +133,7 @@ class DeleteAccountForm(forms.Form):
     def clean_password(self):
         password = self.cleaned_data["password"]
         if not self.user.check_password(password):
-            raise forms.ValidationError("Incorrect Password, Please enter your current password")
+            raise forms.ValidationError(
+                "Incorrect Password, Please enter your current password"
+            )
         return password

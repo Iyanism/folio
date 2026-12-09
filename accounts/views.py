@@ -7,12 +7,18 @@ from django.contrib.auth.forms import PasswordChangeForm, PasswordResetForm
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
 from django.http import HttpRequest
-from django.shortcuts import redirect, render, get_object_or_404
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from accounts.forms import OnboardingForm, ProfileForm, SignupForm, UsernameSetupForm, DeleteAccountForm
-from accounts.models import UserProfile, User, Following
+from accounts.forms import (
+    DeleteAccountForm,
+    OnboardingForm,
+    ProfileForm,
+    SignupForm,
+    UsernameSetupForm,
+)
+from accounts.models import Following, User, UserProfile
 from accounts.query import profile_post
 from blogs.models import Post
 
@@ -49,9 +55,12 @@ def public_profile(request: HttpRequest, username: str):
         },
     )
 
+
 @login_required
 def profile(request: HttpRequest):
-    user_profile: UserProfile = get_object_or_404(UserProfile.objects.select_related("user"), user=request.user)
+    user_profile: UserProfile = get_object_or_404(
+        UserProfile.objects.select_related("user"), user=request.user
+    )
     posts = profile_post(user_profile)
     return render(
         request,
@@ -121,11 +130,12 @@ def password_reset(request: HttpRequest):
         form = PasswordResetForm(request.POST)
         if form.is_valid():
             form.save(request=request)
-            return redirect("password_reset_done")   # <-- added
+            return redirect("password_reset_done")  # <-- added
     else:
         form = PasswordResetForm()
 
     return render(request, "accounts/password_reset.html", {"form": form})
+
 
 @login_required
 def password_change(request: HttpRequest):
@@ -138,6 +148,7 @@ def password_change(request: HttpRequest):
         form = PasswordChangeForm(user=request.user)
 
     return render(request, "accounts/password_change.html", {"form": form})
+
 
 @login_required
 def account_delete(request: HttpRequest):
@@ -182,7 +193,9 @@ def following(request: HttpRequest, pk: int):
     target: User = get_object_or_404(User, pk=pk)
     if target == request.user:
         return redirect("home")
-    follow, created = Following.objects.get_or_create(followed=target, follower=request.user)
+    follow, created = Following.objects.get_or_create(
+        followed=target, follower=request.user
+    )
     if not created:
         follow.delete()
     referer = request.headers.get("Referer")

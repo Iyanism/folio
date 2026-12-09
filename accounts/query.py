@@ -1,4 +1,4 @@
-from accounts.models import UserProfile
+from accounts.models import User, UserProfile
 from blogs.models import Post
 
 
@@ -9,3 +9,8 @@ def profile_post(user_profile: UserProfile):
         .prefetch_related("tags")
         .order_by("-publish_date")
     )
+
+
+def users():
+    return User.objects.filter()
+

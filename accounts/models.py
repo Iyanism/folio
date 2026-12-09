@@ -39,6 +39,7 @@ class User(AbstractUser):
     def __str__(self):
         return self.email
 
+
 class UserProfile(models.Model):
     class Gender(models.TextChoices):
         MALE = "M", "Male"
@@ -55,9 +56,14 @@ class UserProfile(models.Model):
     def __str__(self):
         return self.display_name or self.username or self.user.email
 
+
 class Following(models.Model):
-    followed = models.ForeignKey(User, on_delete=models.CASCADE, related_name="followers")
-    follower = models.ForeignKey(User, on_delete=models.CASCADE, related_name="followings")
+    followed = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="followers"
+    )
+    follower = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="followings"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -67,9 +73,13 @@ class Following(models.Model):
             ),
             models.CheckConstraint(
                 name="check_follower",
-                condition=~models.Q(followed=models.F("follower"))
-            )
+                condition=~models.Q(followed=models.F("follower")),
+            ),
         ]
 
     def __str__(self):
-        return self.followed.profile.display_name or self.follower.profile.display_name or f"{self.follower.email} → {self.followed.email}"
+        return (
+            self.followed.profile.display_name
+            or self.follower.profile.display_name
+            or f"{self.follower.email} → {self.followed.email}"
+        )
